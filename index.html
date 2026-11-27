@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CityFlow Taxi — Таксопарк Доброграда</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         /* ===== БАЗОВЫЕ СТИЛИ (Стиль 2007 года) ===== */
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -575,14 +574,13 @@
     // ============ КОНФИГ ============
     const DISCORD_WEBHOOK = 'https://discord.com/api/webhooks/1575860268754276452/CkdN_tVG_jCSLC5wUwZ1yXR1MTVrlt7RVBVhXXSMwiu_m_i5UwtiXLX33YLBJP0RDng2';
     
-    // Supabase
-    const SUPABASE_URL = 'https://cbgpqwxlioheuwfzgdnw.supabase.co'; 
-    const SUPABASE_KEY = 'sb_publishable_aB56SHtBC0GwbvclkEtuTg_T1kjpELZ';
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
+    // Теперь мы используем ЛОКАЛЬНОЕ хранилище (localStorage) вместо Supabase
+    const USERS_KEY = 'cityflow_users_v1';
     const ORDERS_STORAGE_KEY = 'cityflow_orders_2007';
     const REVIEWS_STORAGE_KEY = 'cityflow_reviews_2007';
-    
+    const SESSION_KEY = 'cityflow_current_user_v1';
+    const PRICES_KEY = 'cityflow_prices_v1';
+
     let orders = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
     let reviews = JSON.parse(localStorage.getItem(REVIEWS_STORAGE_KEY) || '[]');
     let selectedMode = '';
@@ -591,33 +589,25 @@
     let isLoginMode = true;
     let currentUser = null;
 
-    let prices = {
-        'Комфорт': 500,
-        'Бизнес': 1500,
-        'Личный водитель': 5000
-    };
+    // Дефолтные цены
+    let prices = JSON.parse(localStorage.getItem(PRICES_KEY) || '{"Комфорт": 500, "Бизнес": 1500, "Личный водитель": 5000}');
 
     // ============ ИНИЦИАЛИЗАЦИЯ ============
-    async function init() {
-        await checkUserSession();
-        await loadPrices();
+    function init() {
+        // Создаем админа, если его нет
+        let users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+        if (users.length === 0) {
+            users.push({ id: 1, name: 'admin', password: 'admin', role: 'admin' });
+            localStorage.setItem(USERS_KEY, JSON.stringify(users));
+        }
+
+        checkUserSession();
+        updatePriceTags();
         renderReviews();
         
         const now = new Date();
         now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
         document.getElementById('orderDate').value = now.toISOString().slice(0, 16);
-    }
-
-    async function loadPrices() {
-        try {
-            const { data, error } = await supabaseClient.from('config').select('*').eq('id', 1).single();
-            if (data && data.prices) {
-                prices = data.prices;
-                updatePriceTags();
-            }
-        } catch (e) {
-            // Если таблицы config нет или пустая, используем дефолтные
-        }
     }
 
     function updatePriceTags() {
@@ -629,29 +619,19 @@
         document.getElementById('admin-price-driver').value = prices['Личный водитель'];
     }
 
-    async function savePrices() {
+    function savePrices() {
         prices['Комфорт'] = parseInt(document.getElementById('admin-price-comfort').value);
         prices['Бизнес'] = parseInt(document.getElementById('admin-price-business').value);
         prices['Личный водитель'] = parseInt(document.getElementById('admin-price-driver').value);
         
-        try {
-            // Пытаемся обновить таблицу config
-            const { error } = await supabaseClient.from('config').upsert({ id: 1, prices: prices });
-            if (error) {
-                // Если таблицы config нет, сохраняем локально (в будущем надо создать таблицу config)
-                alert('Внимание: Таблица config не найдена в базе. Цены сохранены только в вашем браузере.');
-            }
-        } catch (e) {
-            console.error(e);
-        }
-        
+        localStorage.setItem(PRICES_KEY, JSON.stringify(prices));
         updatePriceTags();
         alert('Цены обновлены!');
     }
 
     // ============ АККАУНТЫ ============
-    async function checkUserSession() {
-        const savedUser = localStorage.getItem('cf_current_user');
+    function checkUserSession() {
+        const savedUser = localStorage.getItem(SESSION_KEY);
         if (savedUser) {
             currentUser = JSON.parse(savedUser);
             updateAuthUI();
@@ -666,7 +646,7 @@
             
             if (currentUser.role === 'admin') {
                 document.getElementById('admin-tab').style.display = 'inline-block';
-                renderAdminUsers(); // Загружаем юзеров для админа
+                renderAdminUsers();
             } else {
                 document.getElementById('admin-tab').style.display = 'none';
             }
@@ -675,6 +655,9 @@
                 document.getElementById('employee-login').style.display = 'none';
                 document.getElementById('employee-panel').style.display = 'block';
                 renderOrders();
+            } else {
+                document.getElementById('employee-login').style.display = 'block';
+                document.getElementById('employee-panel').style.display = 'none';
             }
         } else {
             document.getElementById('auth-btn').innerText = 'Войти';
@@ -694,105 +677,92 @@
         document.getElementById('auth-msg').innerText = '';
     }
 
-    async function handleAuth() {
+    function handleAuth() {
         const name = document.getElementById('authName').value.trim();
         const password = document.getElementById('authPassword').value;
         const msgBox = document.getElementById('auth-msg');
-        const btn = document.getElementById('authSubmitBtn');
         
         if (!name || !password) {
             msgBox.innerText = 'Введите имя и пароль';
             return;
         }
-        
-        btn.disabled = true;
-        btn.innerText = 'Загрузка...';
-        msgBox.innerText = '';
 
-        try {
-            if (isLoginMode) {
-                // ВХОД
-                const { data, error } = await supabaseClient.from('users').select('*').eq('name', name).eq('password', password).single();
-                
-                if (error) throw new Error('Неверное имя или пароль');
-                if (!data) throw new Error('Пользователь не найден');
+        let users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
 
-                currentUser = data;
-                localStorage.setItem('cf_current_user', JSON.stringify(currentUser));
+        if (isLoginMode) {
+            // ВХОД
+            const user = users.find(u => u.name === name && u.password === password);
+            if (user) {
+                currentUser = user;
+                localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
                 updateAuthUI();
                 switchTab('home');
-
+                msgBox.innerText = '';
             } else {
-                // РЕГИСТРАЦИЯ
-                // Проверяем, нет ли уже такого
-                const { data: existing } = await supabaseClient.from('users').select('*').eq('name', name).single();
-                if (existing) throw new Error('Пользователь с таким именем уже существует');
-
-                // Создаем
-                const newUser = {
-                    name: name,
-                    password: password,
-                    role: 'guest' // По умолчанию гость
-                };
-                
-                const { data, error } = await supabaseClient.from('users').insert([newUser]).select().single();
-                if (error) throw error;
-
-                alert('Регистрация успешна! Теперь вы можете войти.');
-                toggleAuthMode();
+                msgBox.innerText = 'Неверное имя или пароль';
             }
-        } catch (err) {
-            msgBox.innerText = err.message || 'Ошибка сети. Проверьте подключение.';
-        } finally {
-            btn.disabled = false;
-            btn.innerText = isLoginMode ? 'Войти' : 'Зарегистрироваться';
+        } else {
+            // РЕГИСТРАЦИЯ
+            if (users.find(u => u.name === name)) {
+                msgBox.innerText = 'Пользователь с таким именем уже существует';
+                return;
+            }
+
+            // Секретный код для админа (если имя admin, даем роль админа)
+            let role = 'guest';
+            if (name.toLowerCase() === 'admin') role = 'admin';
+
+            const newUser = {
+                id: Date.now(),
+                name: name,
+                password: password,
+                role: role
+            };
+            
+            users.push(newUser);
+            localStorage.setItem(USERS_KEY, JSON.stringify(users));
+            alert('Регистрация успешна! Теперь вы можете войти.');
+            toggleAuthMode();
         }
     }
 
     function handleLogout() {
         currentUser = null;
-        localStorage.removeItem('cf_current_user');
+        localStorage.removeItem(SESSION_KEY);
         updateAuthUI();
         switchTab('home');
     }
 
     // ============ АДМИНКА ============
-    async function renderAdminUsers() {
+    function renderAdminUsers() {
         const list = document.getElementById('users-list');
-        list.innerHTML = '<tr><td colspan="4">Загрузка...</td></tr>';
+        let users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
         
-        try {
-            const { data, error } = await supabaseClient.from('users').select('*').order('id');
-            if (error) throw error;
-            
-            list.innerHTML = data.map(u => `
-                <tr>
-                    <td><strong>${u.name}</strong></td>
-                    <td><code>${u.password}</code></td>
-                    <td><span style="color: ${u.role === 'admin' ? 'red' : (u.role === 'employee' ? 'green' : 'blue')}; font-weight:bold;">${u.role}</span></td>
-                    <td>
-                        ${u.role !== 'admin' ? `
-                            <select onchange="changeRole('${u.id}', this.value)" style="padding:2px;">
-                                <option value="guest" ${u.role === 'guest' ? 'selected' : ''}>Гость</option>
-                                <option value="employee" ${u.role === 'employee' ? 'selected' : ''}>Сотрудник</option>
-                            </select>
-                        ` : 'Админ (неизменяем)'}
-                    </td>
-                </tr>
-            `).join('');
-        } catch (e) {
-            list.innerHTML = `<tr><td colspan="4" style="color:red;">Ошибка загрузки: ${e.message}. Убедитесь, что RLS отключен.</td></tr>`;
-        }
+        list.innerHTML = users.map(u => `
+            <tr>
+                <td><strong>${u.name}</strong></td>
+                <td><code>${u.password}</code></td>
+                <td><span style="color: ${u.role === 'admin' ? 'red' : (u.role === 'employee' ? 'green' : 'blue')}; font-weight:bold;">${u.role}</span></td>
+                <td>
+                    ${u.role !== 'admin' ? `
+                        <select onchange="changeRole(${u.id}, this.value)" style="padding:2px;">
+                            <option value="guest" ${u.role === 'guest' ? 'selected' : ''}>Гость</option>
+                            <option value="employee" ${u.role === 'employee' ? 'selected' : ''}>Сотрудник</option>
+                        </select>
+                    ` : 'Админ (неизменяем)'}
+                </td>
+            </tr>
+        `).join('');
     }
 
-    async function changeRole(userId, newRole) {
-        try {
-            const { error } = await supabaseClient.from('users').update({ role: newRole }).eq('id', userId);
-            if (error) throw error;
+    function changeRole(userId, newRole) {
+        let users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+        const user = users.find(u => u.id === userId);
+        if (user) {
+            user.role = newRole;
+            localStorage.setItem(USERS_KEY, JSON.stringify(users));
             alert('Роль обновлена!');
             renderAdminUsers();
-        } catch (e) {
-            alert('Ошибка обновления роли: ' + e.message);
         }
     }
 
@@ -862,30 +832,23 @@
         btn.value = 'Отправка...';
 
         const order = {
+            id: 'CF-' + Date.now().toString(36).toUpperCase(),
             name, date, mode: selectedMode, discord, signature,
             status: 'pending',
-            user_id: currentUser ? currentUser.name : null
+            user_id: currentUser ? currentUser.name : null,
+            createdAt: new Date().toISOString(),
+            total: null
         };
 
-        // Локально
-        const localOrder = { ...order, id: 'CF-' + Date.now().toString(36).toUpperCase(), createdAt: new Date().toISOString(), total: null };
-        orders.push(localOrder);
+        orders.push(order);
         localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-
-        // В базу
-        try {
-            const { error } = await supabaseClient.from('orders').insert([order]);
-            if (error) console.error('Supabase Insert Error:', error);
-        } catch (err) {
-            console.error('Supabase network error:', err);
-        }
 
         // Discord
         const embed = {
             title: '🚕 Новый заказ такси CityFlow',
             color: 0xFFD600,
             fields: [
-                { name: '🆔 ID', value: `\`${localOrder.id}\``, inline: true },
+                { name: '🆔 ID', value: `\`${order.id}\``, inline: true },
                 { name: '👤 Имя', value: name, inline: true },
                 { name: '📅 Время', value: date.replace('T', ' в '), inline: true },
                 { name: '🚗 Режим', value: selectedMode, inline: true },
@@ -926,15 +889,16 @@
             return;
         }
 
-        const review = { name, rating: selectedRating, text };
+        const review = { 
+            id: 'RV-' + Date.now().toString(36).toUpperCase(), 
+            name, 
+            rating: selectedRating, 
+            text,
+            createdAt: new Date().toISOString()
+        };
 
-        const localReview = { ...review, id: 'RV-' + Date.now().toString(36).toUpperCase(), createdAt: new Date().toISOString() };
-        reviews.unshift(localReview);
+        reviews.unshift(review);
         localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(reviews));
-
-        try {
-            await supabaseClient.from('reviews').insert([review]);
-        } catch (err) { console.error('Supabase review err:', err); }
 
         const embed = {
             title: '⭐ Новый отзыв',
@@ -988,7 +952,7 @@
     }
 
     // ============ СОТРУДНИК / ЗАКАЗЫ ============
-    async function renderOrders() {
+    function renderOrders() {
         if (!currentUser || (currentUser.role !== 'employee' && currentUser.role !== 'admin')) {
             document.getElementById('employee-panel').style.display = 'none';
             document.getElementById('employee-login').style.display = 'block';
@@ -996,18 +960,8 @@
         }
 
         const list = document.getElementById('orders-list');
-        list.innerHTML = `<div style="text-align:center; color:#666;">Загрузка...</div>`;
-
-        let displayOrders = [];
-        try {
-            const { data, error } = await supabaseClient.from('orders').select('*').order('created_at', { ascending: false });
-            if (error) throw error;
-            if (data) displayOrders = data;
-        } catch (err) {
-            console.log('БД недоступна, грузим локально', err);
-            orders = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
-            displayOrders = [...orders].reverse();
-        }
+        orders = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
+        const displayOrders = [...orders].reverse();
 
         if (displayOrders.length === 0) {
             list.innerHTML = `<div class="card" style="text-align:center; color:#888;">Заказов пока нет</div>`;
@@ -1032,17 +986,17 @@
                 `;
             }
 
-            const dateStr = order.created_at ? new Date(order.created_at).toLocaleString('ru-RU') : (order.date ? order.date.replace('T', ' в ') : '—');
+            const dateStr = order.createdAt ? new Date(order.createdAt).toLocaleString('ru-RU') : (order.date ? order.date.replace('T', ' в ') : '—');
             const userName = order.user_id ? order.user_id : 'Гость';
 
             return `
                 <div class="order-card">
                     <div class="order-header">
                         <div>
-                            <div class="order-id">ID: ${order.id || 'Без ID'}</div>
+                            <div class="order-id">ID: ${order.id}</div>
                             <div class="order-name">${order.name}</div>
                         </div>
-                        <div class="order-status ${statusClass}">${statusLabels[order.status] || 'Неизвестно'}</div>
+                        <div class="order-status ${statusClass}">${statusLabels[order.status]}</div>
                     </div>
                     <div class="order-details">
                         <div class="detail-item"><strong>Время:</strong> ${dateStr}</div>
@@ -1061,7 +1015,6 @@
     }
 
     async function acceptOrder(id) {
-        try { await supabaseClient.from('orders').update({ status: 'accepted' }).eq('id', id); } catch (e) {}
         const order = orders.find(o => o.id === id);
         if (order) { order.status = 'accepted'; localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders)); }
         await sendDiscordUpdate(id, 'Заказ принят', 0x00C853);
@@ -1069,7 +1022,6 @@
     }
 
     async function rejectOrder(id) {
-        try { await supabaseClient.from('orders').update({ status: 'rejected' }).eq('id', id); } catch (e) {}
         const order = orders.find(o => o.id === id);
         if (order) { order.status = 'rejected'; localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders)); }
         await sendDiscordUpdate(id, 'Заказ отклонён', 0xFF1744);
@@ -1080,7 +1032,6 @@
         const total = parseInt(document.getElementById('price-' + id).value);
         if (!total || total <= 0) { showAlert('Введите сумму', true); return; }
 
-        try { await supabaseClient.from('orders').update({ status: 'completed', total: total }).eq('id', id); } catch (e) {}
         const order = orders.find(o => o.id === id);
         if (order) { order.status = 'completed'; order.total = total; localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders)); }
         await sendDiscordUpdate(id, 'Заказ завершён', 0x2979FF, total);
