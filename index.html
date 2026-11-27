@@ -33,49 +33,18 @@
         a { color: #0055aa; text-decoration: none; }
         a:hover { text-decoration: underline; }
 
-        /* ===== ШАПКА ===== */
+        /* ===== ШАПКА (БЕЗ ЛОГОТИПА) ===== */
         header {
             background: linear-gradient(to bottom, #ffffff 0%, #dcdcdc 100%);
             border-bottom: 2px solid #a0a0a0;
             padding: 10px 20px;
             display: flex;
-            justify-content: space-between;
+            justify-content: center;
             align-items: center;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            position: relative;
         }
 
-        .logo {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 24px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-
-        .logo-icon {
-            background: linear-gradient(to bottom, #ffcc00, #e6b800);
-            border: 1px solid #b38f00;
-            border-radius: 4px;
-            width: 36px;
-            height: 36px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            color: #000;
-            box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
-        }
-
-        .logo-text {
-            color: #1a3b5c; /* Тёмно-синий */
-            text-shadow: 1px 1px 0 #fff;
-        }
-        .logo-text .orange {
-            color: #d97706; /* Оранжевый */
-        }
-
-        /* Навигация (вкладки) */
         .nav-tabs {
             display: flex;
             gap: 2px;
@@ -116,6 +85,8 @@
             padding: 5px 12px;
             border: 1px solid #ccc;
             border-radius: 3px;
+            position: absolute;
+            right: 20px;
         }
 
         /* ===== ОСНОВНОЙ КОНТЕНТ ===== */
@@ -343,7 +314,8 @@
 
         /* ===== АДАПТИВ ===== */
         @media (max-width: 768px) {
-            header { flex-direction: column; gap: 10px; }
+            header { flex-direction: column; gap: 10px; padding-top: 40px; }
+            .header-phone { position: static; margin-top: 10px; }
             .nav-tabs { flex-wrap: wrap; justify-content: center; }
             .tariffs-grid { grid-template-columns: 1fr; }
             .features-grid { grid-template-columns: 1fr; }
@@ -358,10 +330,6 @@
 <div class="wrapper">
     <!-- ШАПКА -->
     <header>
-        <div class="logo" onclick="switchTab('home')">
-            <div class="logo-icon">🚕</div>
-            <div class="logo-text"><span>City</span><span class="orange">Flow</span></div>
-        </div>
         <div class="nav-tabs">
             <button class="nav-tab active" onclick="switchTab('home')">Главная</button>
             <button class="nav-tab" onclick="switchTab('order')">Заказать</button>
@@ -619,7 +587,7 @@
 
 <script>
     // ============ КОНФИГ ============
-    const DISCORD_WEBHOOK = 'https://discord.com/api/webhooks/1571910798241177662/kpSOLD2MkU415O4W5pQhL-6IkGt8KmTMMF-jxs0Lf2rQ0JhXMtRp6nNvTSGVCjRniwpn';
+    const DISCORD_WEBHOOK = 'https://discord.com/api/webhooks/1575860268754276452/CkdN_tVG_jCSLC5wUwZ1yXR1MTVrlt7RVBVhXXSMwiu_m_i5UwtiXLX33YLBJP0RDng2';
     const EMPLOYEE_CODE = 'cityflow2026'; 
     const ORDERS_STORAGE_KEY = 'cityflow_orders_2007';
     const REVIEWS_STORAGE_KEY = 'cityflow_reviews_2007';
