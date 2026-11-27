@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CityFlow Taxi — Таксопарк Доброграда</title>
+    <!-- Подключение Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         /* ===== БАЗОВЫЕ СТИЛИ (Стиль 2007 года) ===== */
         * {
@@ -33,13 +35,13 @@
         a { color: #0055aa; text-decoration: none; }
         a:hover { text-decoration: underline; }
 
-        /* ===== ШАПКА (БЕЗ ЛОГОТИПА) ===== */
+        /* ===== ШАПКА ===== */
         header {
             background: linear-gradient(to bottom, #ffffff 0%, #dcdcdc 100%);
             border-bottom: 2px solid #a0a0a0;
             padding: 10px 20px;
             display: flex;
-            justify-content: center;
+            justify-content: space-between;
             align-items: center;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
             position: relative;
@@ -52,6 +54,7 @@
             padding: 3px;
             border: 1px solid #999;
             border-radius: 4px;
+            margin: 0 auto;
         }
 
         .nav-tab {
@@ -77,6 +80,12 @@
 
         .nav-tab:hover:not(.active) { background: #e0e0e0; }
 
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
         .header-phone {
             font-weight: bold;
             font-size: 14px;
@@ -85,8 +94,6 @@
             padding: 5px 12px;
             border: 1px solid #ccc;
             border-radius: 3px;
-            position: absolute;
-            right: 20px;
         }
 
         /* ===== ОСНОВНОЙ КОНТЕНТ ===== */
@@ -141,7 +148,7 @@
             font-size: 12px;
         }
 
-        input[type="text"], input[type="datetime-local"], input[type="password"], textarea, select {
+        input[type="text"], input[type="email"], input[type="password"], input[type="datetime-local"], textarea, select {
             width: 100%;
             padding: 5px 8px;
             border: 1px solid #7f9db9;
@@ -177,16 +184,8 @@
             transition: all 0.1s;
         }
 
-        .tariff-card:hover {
-            border-color: #3b6ea5;
-            background: #e8f0fe;
-        }
-
-        .tariff-card.selected {
-            border: 2px solid #3b6ea5;
-            background: #dbe7f5;
-            box-shadow: inset 0 1px 0 #fff, 2px 2px 4px rgba(0,0,0,0.2);
-        }
+        .tariff-card:hover { border-color: #3b6ea5; background: #e8f0fe; }
+        .tariff-card.selected { border: 2px solid #3b6ea5; background: #dbe7f5; box-shadow: inset 0 1px 0 #fff, 2px 2px 4px rgba(0,0,0,0.2); }
 
         .tariff-name { font-weight: bold; font-size: 14px; margin-bottom: 5px; color: #1a3b5c; }
         .tariff-price { color: #d97706; font-weight: bold; font-size: 13px; }
@@ -220,31 +219,21 @@
         .btn-primary:hover { background: linear-gradient(to bottom, #5aa0f2, #005090); }
         .btn-primary:active { background: linear-gradient(to bottom, #003366, #4a90e2); box-shadow: inset 0 2px 3px rgba(0,0,0,0.3); }
 
-        .btn-success {
-            background: linear-gradient(to bottom, #6cdb6c, #1f8b1f);
-            color: #fff;
-            border-color: #146914;
-            text-shadow: 1px 1px 0 rgba(0,0,0,0.4);
-        }
+        .btn-success { background: linear-gradient(to bottom, #6cdb6c, #1f8b1f); color: #fff; border-color: #146914; text-shadow: 1px 1px 0 rgba(0,0,0,0.4); }
         .btn-success:hover { background: linear-gradient(to bottom, #8ceb8c, #2f9b2f); }
 
-        .btn-danger {
-            background: linear-gradient(to bottom, #f26a6a, #a80000);
-            color: #fff;
-            border-color: #7a0000;
-            text-shadow: 1px 1px 0 rgba(0,0,0,0.4);
-        }
+        .btn-danger { background: linear-gradient(to bottom, #f26a6a, #a80000); color: #fff; border-color: #7a0000; text-shadow: 1px 1px 0 rgba(0,0,0,0.4); }
         .btn-danger:hover { background: linear-gradient(to bottom, #ff8a8a, #c80000); }
+
+        .btn-sm {
+            padding: 4px 10px;
+            font-size: 11px;
+            width: auto;
+        }
 
         /* ===== ОТЗЫВЫ ===== */
         .reviews-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-        .review-card {
-            background: #f9f9f9;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            padding: 15px;
-            margin-bottom: 15px;
-        }
+        .review-card { background: #f9f9f9; border: 1px solid #ccc; border-radius: 4px; padding: 15px; margin-bottom: 15px; }
         .review-header { display: flex; justify-content: space-between; margin-bottom: 8px; border-bottom: 1px solid #eee; padding-bottom: 5px; }
         .review-author { font-weight: bold; color: #0055aa; }
         .review-stars { color: #f59e0b; font-size: 14px; }
@@ -253,34 +242,12 @@
         .star-rating-input .active { color: #f59e0b; }
 
         /* ===== ГЛАВНАЯ ===== */
-        .hero {
-            background: #fff;
-            border: 1px solid #b0b0b0;
-            padding: 30px;
-            text-align: center;
-            margin-bottom: 20px;
-            border-radius: 4px;
-            box-shadow: 2px 2px 6px rgba(0,0,0,0.1);
-        }
-        .hero h1 {
-            font-size: 28px;
-            color: #1a3b5c;
-            margin-bottom: 15px;
-            text-shadow: 1px 1px 0 #fff;
-        }
+        .hero { background: #fff; border: 1px solid #b0b0b0; padding: 30px; text-align: center; margin-bottom: 20px; border-radius: 4px; box-shadow: 2px 2px 6px rgba(0,0,0,0.1); }
+        .hero h1 { font-size: 28px; color: #1a3b5c; margin-bottom: 15px; text-shadow: 1px 1px 0 #fff; }
         .hero p { font-size: 14px; color: #555; margin-bottom: 20px; }
 
-        .features-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-        }
-        .feature-box {
-            background: #f4f4f4;
-            border: 1px solid #d0d0d0;
-            padding: 15px;
-            border-radius: 4px;
-        }
+        .features-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .feature-box { background: #f4f4f4; border: 1px solid #d0d0d0; padding: 15px; border-radius: 4px; }
         .feature-box h3 { font-size: 14px; color: #1a3b5c; margin-bottom: 10px; border-bottom: 1px solid #ddd; padding-bottom: 5px; }
         .feature-box ul { margin-left: 20px; font-size: 12px; color: #444; }
 
@@ -302,20 +269,12 @@
         .order-actions { display: flex; gap: 10px; }
         
         /* ===== ФУТЕР ===== */
-        footer {
-            background: #dcdcdc;
-            border-top: 2px solid #a0a0a0;
-            padding: 20px;
-            text-align: center;
-            font-size: 11px;
-            color: #555;
-            margin-top: auto;
-        }
+        footer { background: #dcdcdc; border-top: 2px solid #a0a0a0; padding: 20px; text-align: center; font-size: 11px; color: #555; margin-top: auto; }
 
         /* ===== АДАПТИВ ===== */
         @media (max-width: 768px) {
-            header { flex-direction: column; gap: 10px; padding-top: 40px; }
-            .header-phone { position: static; margin-top: 10px; }
+            header { flex-direction: column; gap: 10px; padding-top: 10px; }
+            .header-right { width: 100%; justify-content: center; }
             .nav-tabs { flex-wrap: wrap; justify-content: center; }
             .tariffs-grid { grid-template-columns: 1fr; }
             .features-grid { grid-template-columns: 1fr; }
@@ -339,7 +298,10 @@
             <button class="nav-tab" onclick="switchTab('reviews')">Отзывы</button>
             <button class="nav-tab" onclick="switchTab('employee')">Сотрудник</button>
         </div>
-        <div class="header-phone">📞 734-755-5700</div>
+        <div class="header-right">
+            <button id="auth-btn" class="btn btn-sm" onclick="switchTab('auth')" style="background:#ffcc00; border-color:#b38f00; color:#000;">Войти</button>
+            <div class="header-phone">📞 734-755-5700</div>
+        </div>
     </header>
 
     <!-- КОНТЕНТ -->
@@ -370,6 +332,32 @@
                         <li>Современный автопарк</li>
                         <li>Поддержка 24/7</li>
                     </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ АККАУНТ (ВХОД/РЕГИСТРАЦИЯ) ============ -->
+        <section id="auth-section" class="section">
+            <div class="login-box">
+                <div class="card">
+                    <div id="auth-title" class="card-title" style="text-align: center;">Вход в личный кабинет</div>
+                    
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="authEmail" placeholder="your@email.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Пароль</label>
+                        <input type="password" id="authPassword" placeholder="******">
+                    </div>
+
+                    <button class="btn btn-primary" id="authSubmitBtn" onclick="handleAuth()">Войти</button>
+                    
+                    <div style="text-align: center; margin-top: 15px; font-size: 12px;">
+                        <a href="#" onclick="toggleAuthMode(); return false;" id="authToggleLink">Нет аккаунта? Зарегистрироваться</a>
+                    </div>
+                    
+                    <div id="auth-msg" style="color: red; text-align: center; margin-top: 10px; font-size: 11px;"></div>
                 </div>
             </div>
         </section>
@@ -568,8 +556,8 @@
                 <div class="employee-header">
                     <h2 class="page-title" style="border:none; margin:0;">Панель диспетчера</h2>
                     <div>
-                        <button class="btn btn-primary" style="width:auto; padding:5px 10px; font-size:11px;" onclick="renderOrders()">Обновить</button>
-                        <button class="btn btn-primary" style="width:auto; padding:5px 10px; font-size:11px; background:#aaa; border-color:#888;" onclick="employeeLogout()">Выйти</button>
+                        <button class="btn btn-primary btn-sm" onclick="renderOrders()">Обновить</button>
+                        <button class="btn btn-primary btn-sm" style="background:#aaa; border-color:#888;" onclick="employeeLogout()">Выйти</button>
                     </div>
                 </div>
                 <div id="orders-list"></div>
@@ -589,6 +577,12 @@
     // ============ КОНФИГ ============
     const DISCORD_WEBHOOK = 'https://discord.com/api/webhooks/1575860268754276452/CkdN_tVG_jCSLC5wUwZ1yXR1MTVrlt7RVBVhXXSMwiu_m_i5UwtiXLX33YLBJP0RDng2';
     const EMPLOYEE_CODE = 'cityflow2026'; 
+    
+    // Supabase
+    const SUPABASE_URL = 'https://cbgpqwxlioheuwfzgdnw.supabase.co'; // Исправил на L (как на скрине)
+    const SUPABASE_KEY = 'sb_publishable_aB56SHtBC0GwbvclkEtuTg_T1kjpELZ';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
     const ORDERS_STORAGE_KEY = 'cityflow_orders_2007';
     const REVIEWS_STORAGE_KEY = 'cityflow_reviews_2007';
     const SESSION_KEY = 'cityflow_employee_session_2007';
@@ -597,6 +591,88 @@
     let reviews = JSON.parse(localStorage.getItem(REVIEWS_STORAGE_KEY) || '[]');
     let selectedMode = '';
     let selectedRating = 0;
+    
+    // Auth state
+    let isLoginMode = true;
+    let currentUser = null;
+
+    // ============ ИНИЦИАЛИЗАЦИЯ АККАУНТА ============
+    async function checkUser() {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session) {
+            currentUser = session.user;
+            document.getElementById('auth-btn').innerText = 'Выйти (' + currentUser.email.split('@')[0] + ')';
+            document.getElementById('auth-btn').onclick = handleLogout;
+            document.getElementById('clientName').value = currentUser.email.split('@')[0];
+        } else {
+            currentUser = null;
+            document.getElementById('auth-btn').innerText = 'Войти';
+            document.getElementById('auth-btn').onclick = () => switchTab('auth');
+        }
+    }
+
+    // Слушатель изменений авторизации
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (session) {
+            currentUser = session.user;
+            document.getElementById('auth-btn').innerText = 'Выйти (' + currentUser.email.split('@')[0] + ')';
+            document.getElementById('auth-btn').onclick = handleLogout;
+            document.getElementById('clientName').value = currentUser.email.split('@')[0];
+        } else {
+            currentUser = null;
+            document.getElementById('auth-btn').innerText = 'Войти';
+            document.getElementById('auth-btn').onclick = () => switchTab('auth');
+        }
+    });
+
+    function toggleAuthMode() {
+        isLoginMode = !isLoginMode;
+        document.getElementById('auth-title').innerText = isLoginMode ? 'Вход в личный кабинет' : 'Регистрация';
+        document.getElementById('authSubmitBtn').innerText = isLoginMode ? 'Войти' : 'Зарегистрироваться';
+        document.getElementById('authToggleLink').innerText = isLoginMode ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти';
+        document.getElementById('auth-msg').innerText = '';
+    }
+
+    async function handleAuth() {
+        const email = document.getElementById('authEmail').value;
+        const password = document.getElementById('authPassword').value;
+        const msgBox = document.getElementById('auth-msg');
+        const btn = document.getElementById('authSubmitBtn');
+        
+        if (!email || !password) {
+            msgBox.innerText = 'Введите email и пароль';
+            return;
+        }
+        
+        btn.disabled = true;
+        btn.innerText = 'Загрузка...';
+        msgBox.innerText = '';
+
+        try {
+            if (isLoginMode) {
+                const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+                switchTab('home');
+            } else {
+                const { error } = await supabaseClient.auth.signUp({ email, password });
+                if (error) throw error;
+                alert('Регистрация успешна! Теперь вы можете войти.');
+                toggleAuthMode(); // Переключаем на вход
+            }
+        } catch (err) {
+            msgBox.innerText = err.message;
+        } finally {
+            btn.disabled = false;
+            btn.innerText = isLoginMode ? 'Войти' : 'Зарегистрироваться';
+        }
+    }
+
+    async function handleLogout() {
+        await supabaseClient.auth.signOut();
+        currentUser = null;
+        document.getElementById('clientName').value = '';
+        switchTab('home');
+    }
 
     // ============ НАВИГАЦИЯ ============
     function switchTab(tab) {
@@ -605,13 +681,16 @@
 
         const tabs = document.querySelectorAll('.nav-tab');
         const idx = { home: 0, order: 1, about: 2, fleet: 3, jobs: 4, reviews: 5, employee: 6 };
-        if (tabs[idx[tab]]) tabs[idx[tab]].classList.add('active');
+        if (idx[tab] !== undefined && tabs[idx[tab]]) {
+            tabs[idx[tab]].classList.add('active');
+        }
 
         document.getElementById(tab + '-section').classList.add('active');
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
         if (tab === 'employee') checkEmployeeSession();
         if (tab === 'reviews') renderReviews();
+        if (tab === 'auth') checkUser(); // Обновляем состояние
     }
 
     // ============ АЛЕРТЫ ============
@@ -660,28 +739,38 @@
         btn.value = 'Отправка...';
 
         const order = {
-            id: 'CF-' + Date.now().toString(36).toUpperCase(),
             name, date, mode: selectedMode, discord, signature,
             status: 'pending',
-            createdAt: new Date().toISOString(),
-            total: null
+            user_id: currentUser ? currentUser.id : null
         };
 
-        orders.push(order);
+        // 1. Сохраняем локально (на случай падения базы)
+        const localOrder = { ...order, id: 'CF-' + Date.now().toString(36).toUpperCase(), createdAt: new Date().toISOString(), total: null };
+        orders.push(localOrder);
         localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
 
+        // 2. Пробуем сохранить в Supabase
+        try {
+            const { data, error } = await supabaseClient.from('orders').insert([order]).select();
+            if (error) console.error('Supabase Insert Error:', error);
+        } catch (err) {
+            console.error('Supabase network error:', err);
+        }
+
+        // 3. Discord
         const prices = { 'Комфорт': 'от 500 ₽', 'Бизнес': 'от 1500 ₽', 'Личный водитель': 'от 5000 ₽' };
         const embed = {
             title: '🚕 Новый заказ такси CityFlow',
             color: 0xFFD600,
             fields: [
-                { name: '🆔 ID', value: `\`${order.id}\``, inline: true },
+                { name: '🆔 ID', value: `\`${localOrder.id}\``, inline: true },
                 { name: '👤 Имя', value: name, inline: true },
                 { name: '📅 Время', value: date.replace('T', ' в '), inline: true },
                 { name: '🚗 Режим', value: selectedMode, inline: true },
                 { name: '💰 Тариф', value: prices[selectedMode], inline: true },
                 { name: '💬 Discord', value: discord, inline: true },
-                { name: '🔢 Подпись', value: signature, inline: true }
+                { name: '🔢 Подпись', value: signature, inline: true },
+                { name: '🔐 Аккаунт', value: currentUser ? currentUser.email : 'Гость', inline: false }
             ],
             footer: { text: 'CityFlow Taxi — 2007 Edition' },
             timestamp: new Date().toISOString()
@@ -697,6 +786,7 @@
 
         showAlert('Заказ оформлен! Ожидайте подтверждения.');
         e.target.reset();
+        if(currentUser) document.getElementById('clientName').value = currentUser.email.split('@')[0];
         document.querySelectorAll('.tariff-card').forEach(c => c.classList.remove('selected'));
         selectedMode = '';
         btn.disabled = false;
@@ -715,14 +805,20 @@
         }
 
         const review = {
-            id: 'RV-' + Date.now().toString(36).toUpperCase(),
-            name, rating: selectedRating, text,
-            createdAt: new Date().toISOString()
+            name, rating: selectedRating, text
         };
 
-        reviews.unshift(review);
+        // Локально
+        const localReview = { ...review, id: 'RV-' + Date.now().toString(36).toUpperCase(), createdAt: new Date().toISOString() };
+        reviews.unshift(localReview);
         localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(reviews));
 
+        // Supabase (нужно создать таблицу reviews с колонками name, rating, text)
+        try {
+            await supabaseClient.from('reviews').insert([review]);
+        } catch (err) { console.error('Supabase review err:', err); }
+
+        // Discord
         const embed = {
             title: '⭐ Новый отзыв',
             color: 0xFFD600,
@@ -804,18 +900,29 @@
         document.getElementById('employeeCode').value = '';
     }
 
-    function renderOrders() {
-        orders = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
+    async function renderOrders() {
         const list = document.getElementById('orders-list');
+        list.innerHTML = `<div style="text-align:center; color:#666;">Загрузка...</div>`;
 
-        if (orders.length === 0) {
+        let displayOrders = [];
+        try {
+            // Пробуем загрузить из Supabase
+            const { data, error } = await supabaseClient.from('orders').select('*').order('created_at', { ascending: false });
+            if (error) throw error;
+            if (data) displayOrders = data;
+        } catch (err) {
+            console.log('БД недоступна, грузим локально', err);
+            // Если упало - грузим локальные
+            orders = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
+            displayOrders = [...orders].reverse();
+        }
+
+        if (displayOrders.length === 0) {
             list.innerHTML = `<div class="card" style="text-align:center; color:#888;">Заказов пока нет</div>`;
             return;
         }
 
-        const sorted = [...orders].reverse();
-
-        list.innerHTML = sorted.map(order => {
+        list.innerHTML = displayOrders.map(order => {
             const statusLabels = { pending: 'Ожидает', accepted: 'Принят', rejected: 'Отклонён', completed: 'Завершён' };
             const statusClass = `status-${order.status}`;
             const prices = { 'Комфорт': 500, 'Бизнес': 1500, 'Личный водитель': 5000 };
@@ -824,30 +931,34 @@
             let actions = '';
             if (order.status === 'pending') {
                 actions = `
-                    <button class="btn btn-success" onclick="acceptOrder('${order.id}')">Принять</button>
-                    <button class="btn btn-danger" onclick="rejectOrder('${order.id}')">Отклонить</button>
+                    <button class="btn btn-success btn-sm" onclick="acceptOrder('${order.id}')">Принять</button>
+                    <button class="btn btn-danger btn-sm" onclick="rejectOrder('${order.id}')">Отклонить</button>
                 `;
             } else if (order.status === 'accepted') {
                 actions = `
-                    <input type="number" id="price-${order.id}" value="${order.total || basePrice}" style="width:100px; padding:4px; border:1px solid #ccc;">
-                    <button class="btn btn-success" onclick="completeOrder('${order.id}')">Завершить</button>
+                    <input type="number" id="price-${order.id}" value="${order.total || basePrice}" style="width:80px; padding:2px; border:1px solid #ccc;">
+                    <button class="btn btn-success btn-sm" onclick="completeOrder('${order.id}')">Завершить</button>
                 `;
             }
+
+            const dateStr = order.created_at ? new Date(order.created_at).toLocaleString('ru-RU') : (order.date ? order.date.replace('T', ' в ') : '—');
+            const userName = order.user_id ? 'Привязан к аккаунту' : 'Гость';
 
             return `
                 <div class="order-card">
                     <div class="order-header">
                         <div>
-                            <div class="order-id">${order.id}</div>
+                            <div class="order-id">ID: ${order.id || 'Без ID'}</div>
                             <div class="order-name">${order.name}</div>
                         </div>
-                        <div class="order-status ${statusClass}">${statusLabels[order.status]}</div>
+                        <div class="order-status ${statusClass}">${statusLabels[order.status] || 'Неизвестно'}</div>
                     </div>
                     <div class="order-details">
-                        <div class="detail-item"><strong>Время:</strong> ${order.date.replace('T', ' в ')}</div>
+                        <div class="detail-item"><strong>Время:</strong> ${dateStr}</div>
                         <div class="detail-item"><strong>Режим:</strong> ${order.mode}</div>
                         <div class="detail-item"><strong>Discord:</strong> ${order.discord}</div>
                         <div class="detail-item"><strong>Подпись:</strong> ${order.signature}</div>
+                        <div class="detail-item"><strong>Аккаунт:</strong> ${userName}</div>
                     </div>
                     ${order.total ? `<div style="background:#e8f0fe; padding:5px; border:1px solid #b0c4de; margin-bottom:10px; font-weight:bold;">Сумма: ${order.total} ₽</div>` : ''}
                     <div class="order-actions">
@@ -859,49 +970,55 @@
     }
 
     async function acceptOrder(id) {
+        try {
+            await supabaseClient.from('orders').update({ status: 'accepted' }).eq('id', id);
+        } catch (e) { console.error(e); }
+        
+        // Локально
         const order = orders.find(o => o.id === id);
-        if (!order) return;
-        order.status = 'accepted';
-        saveOrders();
-        await sendDiscordUpdate(order, 'Заказ принят', 0x00C853);
+        if (order) { order.status = 'accepted'; localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders)); }
+        
+        await sendDiscordUpdate(id, 'Заказ принят', 0x00C853);
         renderOrders();
     }
 
     async function rejectOrder(id) {
+        try {
+            await supabaseClient.from('orders').update({ status: 'rejected' }).eq('id', id);
+        } catch (e) { console.error(e); }
+        
+        // Локально
         const order = orders.find(o => o.id === id);
-        if (!order) return;
-        order.status = 'rejected';
-        saveOrders();
-        await sendDiscordUpdate(order, 'Заказ отклонён', 0xFF1744);
+        if (order) { order.status = 'rejected'; localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders)); }
+        
+        await sendDiscordUpdate(id, 'Заказ отклонён', 0xFF1744);
         renderOrders();
     }
 
     async function completeOrder(id) {
-        const order = orders.find(o => o.id === id);
-        if (!order) return;
         const total = parseInt(document.getElementById('price-' + id).value);
         if (!total || total <= 0) { showAlert('Введите сумму', true); return; }
+
+        try {
+            await supabaseClient.from('orders').update({ status: 'completed', total: total }).eq('id', id);
+        } catch (e) { console.error(e); }
         
-        order.status = 'completed';
-        order.total = total;
-        saveOrders();
-        await sendDiscordUpdate(order, 'Заказ завершён', 0x2979FF);
+        // Локально
+        const order = orders.find(o => o.id === id);
+        if (order) { order.status = 'completed'; order.total = total; localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders)); }
+        
+        await sendDiscordUpdate(id, 'Заказ завершён', 0x2979FF, total);
         renderOrders();
     }
 
-    function saveOrders() { localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders)); }
-
-    async function sendDiscordUpdate(order, title, color) {
+    async function sendDiscordUpdate(id, title, color, total = null) {
         const embed = {
             title: title,
             color: color,
-            fields: [
-                { name: '🆔 ID', value: `\`${order.id}\``, inline: true },
-                { name: '👤 Клиент', value: order.name, inline: true }
-            ],
+            fields: [ { name: '🆔 ID', value: `\`${id}\``, inline: true } ],
             timestamp: new Date().toISOString()
         };
-        if (order.total) embed.fields.push({ name: '💰 Сумма', value: `${order.total} ₽` });
+        if (total) embed.fields.push({ name: '💰 Сумма', value: `${total} ₽` });
 
         try {
             await fetch(DISCORD_WEBHOOK, {
@@ -917,6 +1034,7 @@
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     document.getElementById('orderDate').value = now.toISOString().slice(0, 16);
 
+    checkUser(); // Проверяем аккаунт при загрузке
     checkEmployeeSession();
     renderReviews();
 </script>
